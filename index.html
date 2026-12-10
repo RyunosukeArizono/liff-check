@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LIFF 起動情報チェック</title>
+<style>
+  body { font-family: -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; margin: 12px; font-size: 14px; }
+  h1 { font-size: 16px; margin: 0 0 8px; }
+  table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+  th, td { border: 1px solid #ccc; padding: 6px; vertical-align: top; word-break: break-all; text-align: left; }
+  th { width: 34%; background: #f3f3f3; }
+  button { margin: 10px 6px 10px 0; padding: 8px 14px; font-size: 14px; }
+  .err { color: #c00; font-weight: bold; }
+  .note { color: #666; font-size: 12px; }
+</style>
+</head>
+<body>
+<h1>LIFF 起動情報チェック（調査専用・本番とは無関係）</h1>
+<p class="note">開き方（A〜D）ごとに、この画面を撮影するか「結果をコピー」で貼り付けて記録してください。</p>
+
+<table id="result"></table>
+<button id="copy">結果をコピー</button>
+<button id="reload">再読み込み</button>
+<div id="status" class="note"></div>
+
+<script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<script>
+  // ★ 登録したLIFFアプリのLIFF IDに書き換える（例: 1234567890-AbCdEfGh）
+  //   ミニアプリのURL https://miniapp.line.me/<LIFF ID> の <LIFF ID> 部分と同じ
+  var LIFF_ID = "ここにLIFF_IDを入れる";
+
+  var rows = [];
+  function add(key, value) {
+    rows.push([key, typeof value === "string" ? value : JSON.stringify(value)]);
+  }
+  function safe(fn) {
+    try { return fn(); } catch (e) { return "(取得エラー: " + e.message + ")"; }
+  }
+  function render() {
+    var table = document.getElementById("result");
+    table.innerHTML = "";
+    rows.forEach(function (r) {
+      var tr = document.createElement("tr");
+      var th = document.createElement("th");
+      var td = document.createElement("td");
+      th.textContent = r[0];
+      td.textContent = r[1] === "" ? "(空)" : r[1];
+      tr.appendChild(th); tr.appendChild(td);
+      table.appendChild(tr);
+    });
+  }
+
+  // LIFF初期化前でも取れる情報
+  add("取得時刻", new Date().toISOString());
+  add("location.href", location.href);
+  add("location.search", location.search);
+  add("location.hash", location.hash);
+  add("document.referrer", document.referrer);
+  add("navigator.userAgent", navigator.userAgent);
+  add("history.length", String(history.length));
+  render();
+
+  function finish(msg) {
+    document.getElementById("status").textContent = msg || "";
+    render();
+  }
+
+  if (LIFF_ID.indexOf("ここに") === 0) {
+    add("エラー", "LIFF_ID が未設定です。HTML内の LIFF_ID を書き換えてください。");
+    finish();
+  } else {
+    liff.init({ liffId: LIFF_ID }).then(function () {
+      add("liff.isInClient()", String(liff.isInClient()));
+      add("liff.getContext()", safe(function () { return liff.getContext(); }));
+      add("liff.getOS()", safe(function () { return liff.getOS(); }));
+      add("liff.getLineVersion()", safe(function () { return liff.getLineVersion(); }));
+      add("liff.getLanguage()", safe(function () { return liff.getLanguage(); }));
+      add("liff.isLoggedIn()", safe(function () { return String(liff.isLoggedIn()); }));
+      add("liff.getAppLanguage 等", "(未使用)");
+      finish("LIFF初期化 成功");
+    }).catch(function (e) {
+      add("LIFF初期化エラー", String(e && e.code ? e.code + ": " + e.message : e));
+      finish("LIFF初期化 失敗");
+    });
+  }
+
+  document.getElementById("copy").addEventListener("click", function () {
+    var text = rows.map(function (r) { return r[0] + " : " + r[1]; }).join("\n");
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        document.getElementById("status").textContent = "コピーしました";
+      }, function () { window.prompt("コピーしてください", text); });
+    } else {
+      window.prompt("コピーしてください", text);
+    }
+  });
+  document.getElementById("reload").addEventListener("click", function () { location.reload(); });
+</script>
+</body>
+</html>
